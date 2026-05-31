@@ -1,0 +1,260 @@
+# 项目启动：整体需求分析
+以实现极客时间网站为例，实现一个用 Node.js 实现 BFF 层的网站，即使用 Node.js 向前端提供 HTTP 服务，同时使用后端的 RPC 通信从后端拉取数据。
+
+回顾：
+
+<img width="602" height="200" alt="image" src="https://github.com/user-attachments/assets/5a04d6b9-bfd5-43f9-b02a-fabf72016c94" /><br />
+
+<img width="612" height="222" alt="image" src="https://github.com/user-attachments/assets/1a20eb22-8c97-453a-acd1-5e0b84b1d286" /><br />
+
+# 项目启动：极客时间 App 下载页开发
+实现一个静态文件服务器：
+```js
+const koa = require('koa');
+const fs = require('fs');
+const mount = require('koa-mount');
+const static = require('koa-static');
+
+const app = new koa();
+
+app.use(
+    static(__dirname + '/source/')
+);
+
+app.use(
+    mount('/', async (ctx) => {
+        ctx.body = fs.readFileSync(__dirname + '/source/index.htm', 'utf-8')
+    })
+);
+
+
+// app.listen(4000);
+module.exports = app;
+```
+
+# 课程详情页：极客时间详情页需求解构
+
+<img width="642" height="184" alt="image" src="https://github.com/user-attachments/assets/6ff497b6-6202-425a-a1bf-223519ce5cf7" /><br />
+<img width="618" height="208" alt="image" src="https://github.com/user-attachments/assets/3d9c0a47-efa4-46b5-a6fe-810dd563b6bc" /><br />
+
+# 课程详情页：将 ES6 模版字符串改造成模板引擎
+```js
+const user = {
+    name: '<script />'
+}
+
+const result = `<h2>${user.name}</h2>`
+const vm = require('vm');
+
+const templateMap = {
+    templateA: '`<h2>${include("templateB")}</h2>`',
+    templateB: '`<p>hahahaha</p>`'
+}
+
+const context = {
+    include(name) {
+        return templateMap[name]()
+    },
+
+    _: function(markup) {
+        if (!markup) return '';
+        return String(markup)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/'/g, '&#39;')
+            .replace(/"/g, '&quot;')
+    } 
+}
+
+Object.keys(templateMap).forEach(key=> {
+    const temp = templateMap[key];
+
+    templateMap[key] = vm.runInNewContext(`
+        (function() {return ${temp}})
+    `, context);
+})
+
+console.log(templateMap['templateA']());
+```
+
+# 课程详情页：极客时间详情页需求实现
+使用静态文件中间件 koa-static 、路由中间件 koa-mount
+
+BFF 服务要和后端服务进行 RPC 通信，需要和后端同学确认协议，也就是请求、响应包的格式，如下内容：
+```proto
+# detail.proto
+message Column {
+    required int32 id = 1;
+    required string column_cover = 2;
+    required string column_title = 3;
+    required string column_subtitle = 4;
+    required string author_name = 5;
+    required string author_intro = 6;
+    required string column_intro = 7;
+    required string column_unit = 8;
+    required uint32 sub_count = 9;
+    required string update_frequency = 10;
+    required uint32 column_price = 11;
+    optional uint32 column_price_market = 12;
+    repeated Article articles = 13;
+}
+message Article {
+    required uint32 id = 1;
+    required bool is_video_preview = 2;
+    required string article_title = 3;
+}
+
+# 响应包的格式：后台需要把这种格式的响应包返回给请求端
+message ColumnResponse {
+    required Column column = 1;
+    repeated Column recommendColumns = 2;
+}
+
+# 请求包的格式：请求端需要编码出遵循这个格式的请求包，发送到后台
+message ColumnRequest {
+    required int32 columnid = 1;
+}
+```
+
+由于全双工通信有时序、粘包/缺包/包错乱等问题，因此需要在请求、响应包中包含 seq 、包总长字段，可以和后台协定：每一个包都会有一个 8 位长度的 header ，前 4 位是 seq ，后四位就是包长度，来达到一个全双工通讯的效果：
+```js
+const head = Buffer.alloc(8);
+head.writeInt32BE(seq);
+head.writeInt32BE(body.length, 4);
+```
+
+我们使用 easy_sock 来实现 Node.js 和后端 RPC 通讯的模块：
+
+```js
+// client.js
+
+const EasySock = require('easy_sock');
+
+const protobuf = require('protocol-buffers')
+const fs = require('fs');
+const schemas = protobuf(fs.readFileSync(`${__dirname}/detail.proto`)); // 读取协议文件
+
+// 创建一个 EasySock 实例
+const easySock = new EasySock({ 
+    ip: '127.0.0.1', // 后端服务 ip 地址
+    port: 4000, // 后端服务 ip 端口
+    timeout: 500,
+    keepAlive: true // TCP 链接是否是全双工通讯
+})
+
+// 编码请求包
+easySock.encode = function(data, seq) {
+    // 把 data 数据按照 ColumnRequest 格式打包成 buffer
+    const body = schemas.ColumnRequest.encode(data);
+
+    // 与后端协商好用来实现全双工通讯的两个字段
+    const head = Buffer.alloc(8); // 创建一个 8 位长度的 buffer
+    head.writeInt32BE(seq); // 包的序号
+    head.writeInt32BE(body.length, 4); // 包总长度
+
+    return Buffer.concat([head, body]); // 把头和 body 连起来
+}
+
+// 解码服务端响应的响应包
+easySock.decode = function(buffer) {
+    const seq = buffer.readInt32BE(); // 读出前两位 seq
+    const body = schemas.ColumnResponse.decode(buffer.slice(8)); // 按照 ColumnResponse 格式解析 buffer 第 8 位之后的数据
+    
+    return {
+        result: body,
+        seq
+    }
+}
+
+// 用来判断包是否已接收完成，用来处理粘包、缺包的情况
+easySock.isReceiveComplete = function(buffer) {
+    if (buffer.length < 8) { // 判断是否小于 buffer 的最小长度（即 header 中 seq 、包总长度）
+        return 0
+    }
+    const bodyLength = buffer.readInt32BE(4); // 读取出 header 中 body 长度
+
+    if (buffer.length >= bodyLength + 8) { // 如果 buffer 的总长度大于等于 body 长度加 header 长度，则返回包应该有的长度
+        return bodyLength + 8
+        
+    } else {
+        return 0
+    }
+}
+
+module.exports = easySock;
+``` 
+
+如下代码，在 Node.js BFF HTTP 服务中，当用户请求 columnid 时，则调用上面写好的 rpcClient 请求后台服务获取数据：
+```js
+// index.js 
+
+const mount = require('koa-mount');
+const static = require('koa-static')
+const app = new (require('koa'));
+const rpcClient = require('./client');
+const template = require('./template');
+
+const detailTemplate = template(__dirname + '/template/index.html');
+
+app.use(mount('/static', static(`${__dirname}/source/static/`)))
+
+app.use(async (ctx) => {
+    if (!ctx.query.columnid) {
+        ctx.status = 400;
+        ctx.body = 'invalid columnid';
+        return 
+    }
+
+    const result = await new Promise((resolve, reject) => {
+
+        // 发起 rpc 请求数据
+        rpcClient.write({
+            columnid: ctx.query.columnid
+        }, function (err, data) {
+            err ? reject(err) : resolve(data)
+        })
+    })
+
+    ctx.status = 200;
+    
+    // 把请求到的数据放到模版引擎，有模版引擎把数据转换成 HTML 之后再返回出去
+    ctx.body = detailTemplate(result);
+})
+
+app.listen(3000)
+
+// module.exports = app;
+```
+
+上面用到的模版引擎代码如下：
+```js
+// template.js
+const fs = require('fs');
+const vm = require('vm');
+
+const templateCache = {};
+
+const templateContext = vm.createContext({
+    include: function (name, data) {
+        const template = templateCache[name] || createTemplate(name)
+        return template(data);
+    }
+});
+
+function createTemplate(templatePath) {
+
+    templateCache[templatePath] = vm.runInContext(
+        `(function (data) {
+            with (data) {
+                return \`${fs.readFileSync(templatePath, 'utf-8')}\`
+            }
+        })`,
+        templateContext
+    );
+
+    return templateCache[templatePath]
+}
+
+module.exports = createTemplate
+```
