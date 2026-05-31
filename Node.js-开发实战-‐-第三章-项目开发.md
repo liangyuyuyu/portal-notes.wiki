@@ -276,4 +276,181 @@ RESTful API 的问题：
 <img width="573" height="218" alt="image" src="https://github.com/user-attachments/assets/d143dbc4-6cda-452b-86f3-42b6d0147baf" />
 
 
+# 课程播放页：GraphQL API 服务
+
+<img width="538" height="154" alt="image" src="https://github.com/user-attachments/assets/1ca88d92-b293-48eb-8e39-55a5118bd45f" />
+
+官网：https://graphql.cn/learn/
+
+Node.js 中简单测试一下 graphql ：
+```js
+// query.js
+
+var { graphql, buildSchema } = require('graphql');
+
+// Construct a schema, using GraphQL schema language
+var schema = buildSchema(`
+  type Query {
+    hello: String
+  }
+`);
+
+// The root provides a resolver function for each API endpoint
+var root = {
+  hello: () => {
+    return 'Hello world!';
+  },
+};
+
+module.exports = function(query) {
+    // Run the GraphQL query '{ hello }' and print out the response
+    return graphql(schema, query, root).then((response) => {
+      return response;
+    });
+}
+```
+
+```js
+// index.js
+
+const query = require('./query');
+
+query('{ hello }').then(res=> {
+    console.log(res);
+})
+```
+
+
+koa http 服务中通过 koa-graphql 提供 graphql 接口：
+```js
+// schema.js
+
+const { graphql, buildSchema } = require('graphql');
+
+const schema = buildSchema(`
+    type Comment {
+        id: Int
+        avatar: String
+        name: String
+        isTop: Boolean
+        content: String
+        publishDate: String
+        commentNum: Int
+        praiseNum: Int
+    }
+    type Query {
+        comment: [Comment]
+    }
+`)
+
+schema.getQueryType().getFields().comment.resolve = () => {
+    return [{
+        id: 1,
+        avatar: "https://static001.geekbang.org/account/avatar/00/0f/52/62/1b3ebed5.jpg",
+        name: "僵尸浩",
+        isTop: true,
+        content: "哈哈哈哈",
+        publishDate: "今天",
+        commentNum: 10,
+        praiseNum: 5
+    }]
+}
+
+module.exports = schema;
+```
+
+```js
+// server.js
+
+const app = new (require('koa'));
+const graphqlHTTP = require('koa-graphql');
+
+
+app.use(
+    graphqlHTTP({
+        schema: require('./schema')
+    })
+)
+
+app.listen(3000);
+```
+
+# 课程播放页：极客时间播放页需求实现
+
+使用 graphql API 来实现点赞的功能：
+
+```js
+// schema.js
+
+const { graphql, buildSchema } = require('graphql');
+const mockDatabase = require('./mock-database')
+
+const schema = buildSchema(`
+    type Comment {
+        id: Int
+        avatar: String
+        name: String
+        isTop: Boolean
+        content: String
+        publishDate: String
+        commentNum: Int
+        praiseNum: Int
+    }
+    type Query {
+        comment: [Comment]
+    }
+    type Mutation {
+        praise(id: Int): Int
+    }
+`)
+
+schema.getQueryType().getFields().comment.resolve = () => {
+    return Object.keys(mockDatabase).map(key=> {
+        return mockDatabase[key];
+    })
+}
+schema.getMutationType().getFields().praise.resolve = (args0, { id }) => {
+    mockDatabase[id].praiseNum++;
+
+    return mockDatabase[id].praiseNum
+}
+
+module.exports = schema;
+```
+
+```js
+// server.js
+
+const fs = require('fs');
+const app = new (require('koa'));
+const mount = require('koa-mount');
+const static = require('koa-static');
+const graphqlHTTP = require('koa-graphql');
+
+
+app.use(
+    // 给koa-graphql传一个graphql的协议文件，就会自动帮你生成graphql-api
+    mount('/api', graphqlHTTP({
+        schema: require('./schema')
+    }))
+    
+)
+
+app.use(
+    mount('/static', static(`${__dirname}/source/static`))
+)
+
+app.use(
+    mount('/', async (ctx) => {
+        ctx.status = 200;
+
+        ctx.body = fs.readFileSync(`${__dirname}/source/index.htm`, 'utf-8')
+    })
+)
+
+// module.exports = app;
+app.listen(3000)
+```
+
+# 课程列表页：极客时间列表页需求解构
 
