@@ -1,4 +1,4 @@
-# 项目启动：整体需求分析
+# 26. 项目启动：整体需求分析
 以实现极客时间网站为例，实现一个用 Node.js 实现 BFF 层的网站，即使用 Node.js 向前端提供 HTTP 服务，同时使用后端的 RPC 通信从后端拉取数据。
 
 回顾：
@@ -7,7 +7,7 @@
 
 <img width="612" height="222" alt="image" src="https://github.com/user-attachments/assets/1a20eb22-8c97-453a-acd1-5e0b84b1d286" /><br />
 
-# 项目启动：极客时间 App 下载页开发
+# 27. 项目启动：极客时间 App 下载页开发
 实现一个静态文件服务器：
 ```js
 const koa = require('koa');
@@ -32,12 +32,12 @@ app.use(
 module.exports = app;
 ```
 
-# 课程详情页：极客时间详情页需求解构
+# 28. 课程详情页：极客时间详情页需求解构
 
 <img width="642" height="184" alt="image" src="https://github.com/user-attachments/assets/6ff497b6-6202-425a-a1bf-223519ce5cf7" /><br />
 <img width="618" height="208" alt="image" src="https://github.com/user-attachments/assets/3d9c0a47-efa4-46b5-a6fe-810dd563b6bc" /><br />
 
-# 课程详情页：将 ES6 模版字符串改造成模板引擎
+# 29. 课程详情页：将 ES6 模版字符串改造成模板引擎
 ```js
 const user = {
     name: '<script />'
@@ -78,7 +78,7 @@ Object.keys(templateMap).forEach(key=> {
 console.log(templateMap['templateA']());
 ```
 
-# 课程详情页：极客时间详情页需求实现
+# 30. 课程详情页：极客时间详情页需求实现
 使用静态文件中间件 koa-static 、路由中间件 koa-mount
 
 BFF 服务要和后端服务进行 RPC 通信，需要和后端同学确认协议，也就是请求、响应包的格式，如下内容：
@@ -259,7 +259,7 @@ function createTemplate(templatePath) {
 module.exports = createTemplate
 ```
 
-# 课程播放页：极客时间播放页需求解构
+# 31. 课程播放页：极客时间播放页需求解构
 
 <img width="894" height="504" alt="image" src="https://github.com/user-attachments/assets/4e46174a-6264-440e-9eae-b8328124d0cb" />
 
@@ -276,7 +276,7 @@ RESTful API 的问题：
 <img width="573" height="218" alt="image" src="https://github.com/user-attachments/assets/d143dbc4-6cda-452b-86f3-42b6d0147baf" />
 
 
-# 课程播放页：GraphQL API 服务
+# 32. 课程播放页：GraphQL API 服务
 
 <img width="538" height="154" alt="image" src="https://github.com/user-attachments/assets/1ca88d92-b293-48eb-8e39-55a5118bd45f" />
 
@@ -375,7 +375,7 @@ app.use(
 app.listen(3000);
 ```
 
-# 课程播放页：极客时间播放页需求实现
+# 33. 课程播放页：极客时间播放页需求实现
 
 使用 graphql API 来实现点赞的功能：
 
@@ -452,5 +452,5 @@ app.use(
 app.listen(3000)
 ```
 
-# 课程列表页：极客时间列表页需求解构
+# 34. 课程列表页：极客时间列表页需求解构
 
