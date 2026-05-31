@@ -258,3 +258,22 @@ function createTemplate(templatePath) {
 
 module.exports = createTemplate
 ```
+
+# 课程播放页：极客时间播放页需求解构
+
+<img width="894" height="504" alt="image" src="https://github.com/user-attachments/assets/4e46174a-6264-440e-9eae-b8328124d0cb" />
+
+RESTful API 介绍：https://docs.github.com/en/rest?apiVersion=2026-03-10
+
+<img width="873" height="491" alt="image" src="https://github.com/user-attachments/assets/f4e21e21-46da-4fa0-93ac-98e187fc7ef1" />
+
+RESTful API 的问题：
+* RESTful API 是针对资源的，针对多资源的请求就很麻烦，比如我们要从不同的 repo 获取 issues 列表，然后又需要把这些 repo 的 issues 列表聚合起来，那这里要发起的 HTTP 请求就很多了。
+* 比如某些组件只需要 issue 的几个字段，如 date 字段，这时只能直接请求 issue 接口，拿到一堆数据之后再把 date 取出来，这里存在很大的带宽浪费，从而增加了服务器的成本
+
+因此 Facebook 提出了一个新的请求规范：Graphql API ，github api 后面也渐渐的忘 Graphql 迁移了
+
+<img width="573" height="218" alt="image" src="https://github.com/user-attachments/assets/d143dbc4-6cda-452b-86f3-42b6d0147baf" />
+
+
+
