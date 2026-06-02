@@ -7,5 +7,6 @@
 
 # AI Agent 入门实战
 * 理论篇
-    * [01｜大佬视角解读 AI Agent](AI Agent 入门实战 - 01｜大佬视角解读 AI Agent)
+    * [01 大佬视角解读 AI Agent](AI Agent 入门实战 - 01 大佬视角解读 AI Agent)
+    * [第三章 项目开发](Node.js-开发实战-‐-第三章-项目开发)
 
